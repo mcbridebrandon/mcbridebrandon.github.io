@@ -1,0 +1,55 @@
+/* My overrides for the Start Bootstrap "Resume" theme.
+   This file is linked AFTER css/styles.css, so at equal specificity these rules win. */
+
+:root {
+  --bs-primary: #1f3a5f;
+  --bs-primary-rgb: 31, 58, 95;
+  --bs-link-color: #1f5c99;
+  --bs-link-hover-color: #143d66;
+}
+
+body {
+  color: #43505c;
+}
+
+a {
+  color: #1f5c99;
+}
+
+a:hover {
+  color: #143d66;
+}
+
+/* The theme's job titles are very large; these are easier to scan. */
+.resume-section h3 {
+  font-size: 1.75rem;
+}
+
+.resume-section .subheading {
+  font-size: 1.25rem;
+}
+
+.resume-section .flex-shrink-0 {
+  padding-left: 1.5rem;
+}
+
+.resume-section .contact {
+  text-transform: none;
+}
+
+/* The theme makes every section a full screen tall. Only the first one needs that. */
+section.resume-section:not(#about) {
+  min-height: 0;
+}
+
+@media (max-width: 767px) {
+  /* On phones, put the dates above the job title. */
+  .resume-section .flex-shrink-0 {
+    padding-left: 0;
+    order: -1;
+  }
+
+  .resume-section h1 {
+    font-size: 3.5rem;
+  }
+}

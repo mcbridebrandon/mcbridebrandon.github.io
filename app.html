@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Next Stop: a Korean vocabulary game</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap">
+<style>
+:root {
+  --line: #0d3692;        /* changes with the chosen subway line */
+  --on-line: #ffffff;     /* text on top of the line color */
+  --action: #17202b;      /* main buttons and links */
+  --platform: #e7ebef;    /* platform tile */
+  --sign: #ffffff;
+  --ink: #17202b;
+  --muted: #55616e;
+  --go: #14713f;
+  --stop: #b3261e;
+  --tactile: #f2b705;     /* yellow tactile paving */
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--platform);
+  color: var(--ink);
+  font-family: "Noto Sans KR", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+  line-height: 1.5;
+}
+a { color: #0d3692; }
+button { font: inherit; color: inherit; cursor: pointer; }
+button:focus-visible, a:focus-visible { outline: 3px solid var(--tactile); outline-offset: 2px; }
+.wrap { max-width: 860px; margin: 0 auto; padding: 16px 20px 48px; }
+.top { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px 20px; font-size: 15px; }
+.screen[hidden] { display: none; }
+
+/* Station sign */
+.sign { background: var(--sign); border-radius: 6px; margin: 20px 0 0; overflow: hidden; box-shadow: 0 2px 0 #c3cbd3; }
+.band { background: var(--line); color: var(--on-line); display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; padding: 10px 18px; min-height: 58px; }
+.band .next { text-align: right; }
+.band .here { background: #fff; color: var(--ink); border-radius: 99px; padding: 5px 22px; font-size: 20px; font-weight: 700; text-align: center; line-height: 1.25; }
+.band .side { font-size: 14px; }
+.face { padding: 34px 20px 30px; text-align: center; }
+.face h1 { font-size: clamp(34px, 7vw, 54px); line-height: 1.15; margin: 0 0 12px; font-weight: 900; }
+.face p { margin: 0 auto; max-width: 52ch; }
+.prompt { font-size: clamp(34px, 8vw, 60px); font-weight: 900; line-height: 1.25; margin: 4px 0 0; overflow-wrap: anywhere; }
+.ask { color: var(--muted); }
+.icon { font-size: 44px; line-height: 1.2; min-height: 54px; }
+.icon.pop { animation: pop .45s ease-out; }
+@keyframes pop { 0% { transform: scale(.2); } 70% { transform: scale(1.25); } 100% { transform: scale(1); } }
+.roman { min-height: 1.6em; color: var(--muted); font-size: 18px; }
+
+/* The moving train. --p is how far along the line we are, from 0 to 1. */
+.scene { --pad: 66px; position: relative; height: 196px; margin-top: 20px; border-radius: 6px; overflow: hidden; background: #cfe3ee; }
+.hills, .city { position: absolute; left: 0; right: 0; background-repeat: repeat-x; transition: background-position 1.5s ease-in-out; }
+.hills { top: 18px; height: 80px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='420' height='80'%3E%3Cpath d='M0 80V52Q60 8 120 46Q170 78 220 40Q290 -8 350 36Q390 62 420 52V80Z' fill='%23a9c7b4'/%3E%3C/svg%3E"); }
+.city { top: 44px; height: 54px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='54'%3E%3Cpath d='M0 54V30h24v-14h22v38h14V22h30v32h20V8h18v46h24V28h34v26h16V16h22v38h18V34h30v20z' fill='%2390a5b5'/%3E%3C/svg%3E"); }
+.ground { position: absolute; left: 0; right: 0; top: 98px; bottom: 0; background: #fff; }
+.rail { position: absolute; top: 128px; left: 0; right: 0; height: 6px; background: var(--line); }
+.stops { list-style: none; margin: 0; padding: 0; }
+.stops li { position: absolute; top: 122px; left: calc(var(--pad) + (100% - 2 * var(--pad)) * var(--p)); width: 66px; margin-left: -33px; padding-top: 24px; text-align: center; font-size: 12px; line-height: 1.25; color: var(--muted); }
+.stops li::after { content: ""; position: absolute; top: 0; left: 24px; width: 18px; height: 18px; border-radius: 50%; background: #fff; border: 4px solid var(--line); }
+.stops li.done::after { background: var(--line); }
+.stops li.now { color: var(--ink); font-weight: 700; }
+.train { position: absolute; top: 72px; left: calc(var(--pad) + (100% - 2 * var(--pad)) * var(--p)); width: 124px; margin-left: -62px; height: 48px; transition: left 1.5s ease-in-out; }
+.car { height: 42px; background: #f4f6f8; border: 2px solid var(--ink); border-radius: 8px 22px 6px 6px; border-bottom: 9px solid var(--line); display: flex; gap: 4px; padding: 4px 14px 0 5px; }
+.car span { flex: 1; height: 24px; background: #bcd3e2; border-radius: 3px; font-size: 17px; line-height: 24px; text-align: center; overflow: hidden; }
+.car span.new { animation: pop .5s ease-out; }
+.wheels { display: flex; justify-content: space-between; padding: 0 16px; }
+.wheels i { width: 12px; height: 12px; margin-top: -4px; border-radius: 50%; background: var(--ink); border: 3px solid #8592a0; }
+.train.moving .car { animation: rattle .25s linear 6; }
+@keyframes rattle { 50% { transform: translateY(-1.5px); } }
+@media (prefers-reduced-motion: reduce) {
+  .train, .hills, .city { transition: none; }
+  .train.moving .car, .icon.pop, .car span.new { animation: none; }
+}
+
+/* Status, answers */
+.status { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px 24px; margin: 22px 0 12px; }
+.status b { font-variant-numeric: tabular-nums; }
+.fare { display: inline-block; width: 22px; height: 14px; border-radius: 3px; background: var(--action); margin-left: 4px; vertical-align: -1px; }
+.fare.used { background: none; box-shadow: inset 0 0 0 2px #9aa5b1; }
+.answers { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.answers button { background: #fff; border: 2px solid #b9c2cc; border-radius: 6px; padding: 14px 16px; min-height: 64px; text-align: left; font-size: 19px; font-weight: 500; display: flex; gap: 12px; align-items: center; }
+.answers button:hover:enabled { border-color: var(--action); }
+.answers button:disabled { cursor: default; color: var(--ink); opacity: 1; }
+.answers .pic { font-size: 26px; line-height: 1; }
+.answers .num { color: var(--muted); font-size: 15px; font-weight: 400; }
+.answers .right { border-color: var(--go); background: #e3f3e9; }
+.answers .wrong { border-color: var(--stop); background: #fbe9e7; }
+.announce { min-height: 56px; margin: 16px 0 0; display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
+.announce p { margin: 0; }
+.clock { height: 6px; background: #cfd6dd; border-radius: 3px; overflow: hidden; margin-bottom: 14px; }
+.clock i { display: block; height: 100%; width: 100%; background: var(--tactile); transform-origin: left; }
+
+/* Buttons and settings */
+.primary { background: var(--action); color: #fff; border: 0; border-radius: 6px; padding: 13px 26px; font-weight: 700; font-size: 18px; }
+.primary:hover { background: #35414f; }
+.quiet { background: #fff; border: 2px solid #b9c2cc; border-radius: 6px; padding: 8px 16px; }
+.quiet:disabled { color: var(--muted); cursor: default; }
+fieldset { border: 0; padding: 0; margin: 26px 0 0; }
+legend { font-weight: 700; padding: 0; margin-bottom: 8px; }
+.choices { display: flex; flex-wrap: wrap; gap: 10px; }
+.choices label { background: #fff; border: 2px solid #b9c2cc; border-radius: 6px; padding: 9px 16px; cursor: pointer; }
+.choices label:has(input:checked) { border-color: var(--action); box-shadow: inset 0 0 0 1px var(--action); }
+.swatch { display: inline-block; width: 22px; height: 10px; border-radius: 5px; margin-right: 8px; vertical-align: 1px; }
+.choices label:has(input:disabled) { color: var(--muted); cursor: default; }
+.choices label:focus-within { outline: 3px solid var(--tactile); outline-offset: 2px; }
+.choices input { accent-color: var(--action); margin: 0 6px 0 0; }
+.note { color: var(--muted); font-size: 15px; margin: 8px 0 0; }
+.go { margin-top: 28px; }
+table { border-collapse: collapse; width: 100%; background: #fff; }
+th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid #d5dbe1; }
+h2 { font-size: 22px; margin: 32px 0 10px; }
+
+@media (max-width: 640px) {
+  .answers { grid-template-columns: 1fr; }
+  .scene { --pad: 48px; }
+  .stops li { font-size: 0; }
+  .stops li.now { font-size: 12px; }
+  .stops li::after { width: 12px; height: 12px; border-width: 3px; top: 3px; left: 27px; }
+  .train { width: 88px; margin-left: -44px; }
+  .car { padding-right: 10px; gap: 2px; }
+  .car span { font-size: 13px; }
+  .band .side { font-size: 12px; }
+  .band { padding: 10px; gap: 6px; }
+  .band .here { padding: 4px 12px; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav class="top">
+    <a href="scratch.html">Back to my scratch page</a>
+    <a href="index.html">Home</a>
+  </nav>
+
+  <!-- 1. Start screen -->
+  <main class="screen" id="start">
+    <div class="sign">
+      <div class="band"><span class="side" id="lineFrom"></span><span class="here" id="lineName"></span><span class="side next" id="lineTo"></span></div>
+      <div class="face">
+        <h1>Next Stop</h1>
+        <p>Each Korean word you know boards the train and moves it one stop. Every third right answer in a row runs express and moves two. Each miss costs a fare, so reach the end of the line before they run out.</p>
+      </div>
+    </div>
+    <form id="settings">
+      <fieldset>
+        <legend>Line</legend>
+        <div class="choices" id="lines"></div>
+      </fieldset>
+      <fieldset>
+        <legend>Level</legend>
+        <div class="choices" id="levels"></div>
+        <p class="note" id="levelNote"></p>
+      </fieldset>
+      <fieldset>
+        <legend>Words</legend>
+        <div class="choices" id="topics"></div>
+      </fieldset>
+      <fieldset>
+        <legend>How to play</legend>
+        <div class="choices">
+          <label><input type="radio" name="mode" value="read" checked>Read Korean</label>
+          <label><input type="radio" name="mode" value="recall">Find the Korean</label>
+          <label><input type="radio" name="mode" value="listen" id="listenMode">Listen</label>
+        </div>
+        <p class="note" id="voiceNote" hidden>Listening needs a Korean voice, and this browser does not have one.</p>
+      </fieldset>
+      <fieldset>
+        <legend>Pace</legend>
+        <div class="choices">
+          <label><input type="checkbox" id="rush">Rush hour: 8 seconds per word, double points</label>
+        </div>
+      </fieldset>
+      <button class="primary go" type="submit">Board the train</button>
+      <p class="note" id="best"></p>
+    </form>
+  </main>
+
+  <!-- 2. Game screen -->
+  <main class="screen" id="game" hidden>
+    <div class="sign">
+      <div class="band">
+        <span class="side" id="prevStop"></span>
+        <span class="here" id="hereStop"></span>
+        <span class="side next" id="nextStop"></span>
+      </div>
+      <div class="face">
+        <div class="ask" id="ask"></div>
+        <div class="prompt" id="prompt"></div>
+        <div class="icon" id="icon" aria-hidden="true"></div>
+        <div class="roman" id="roman"></div>
+        <button class="quiet" id="help" type="button"></button>
+      </div>
+    </div>
+    <div class="scene" id="scene">
+      <div class="hills"></div>
+      <div class="city"></div>
+      <div class="ground"></div>
+      <div class="rail"></div>
+      <ol class="stops" id="stops" aria-label="Stops on this line"></ol>
+      <div class="train" id="train" aria-hidden="true">
+        <div class="car"><span></span><span></span><span></span></div>
+        <div class="wheels"><i></i><i></i><i></i><i></i></div>
+      </div>
+    </div>
+    <div class="status">
+      <span>Points <b id="points">0</b></span>
+      <span>In a row <b id="streak">0</b></span>
+      <span id="fares"></span>
+    </div>
+    <div class="clock" id="clock" hidden><i></i></div>
+    <div class="answers" id="answers"></div>
+    <div class="announce"><p id="announce" role="status"></p><button class="primary" id="next" type="button" hidden>Next word</button></div>
+    <p class="note">Keyboard: number keys to answer, Enter for the next word.</p>
+  </main>
+
+  <!-- 3. Results screen -->
+  <main class="screen" id="end" hidden>
+    <div class="sign">
+      <div class="band"><span class="side"></span><span class="here" id="endStop"></span><span class="side next"></span></div>
+      <div class="face"><h1 id="endTitle"></h1><p id="endText"></p></div>
+    </div>
+    <div id="review"></div>
+    <button class="primary go" id="again" type="button">Ride again</button>
+  </main>
+</div>
+
+<script>
+// ---------- Words: [Korean, pronunciation, English, icon] ----------
+// To add a word, copy an entry and change the four parts.
+const WORDS = {
+  "Food": [
+    ["밥", "bap", "cooked rice", "🍚"], ["물", "mul", "water", "💧"], ["고기", "gogi", "meat", "🥩"],
+    ["사과", "sagwa", "apple", "🍎"], ["우유", "uyu", "milk", "🥛"], ["빵", "ppang", "bread", "🍞"],
+    ["계란", "gyeran", "egg", "🥚"], ["국", "guk", "soup", "🍲"], ["과일", "gwail", "fruit", "🍇"],
+    ["소금", "sogeum", "salt", "🧂"], ["설탕", "seoltang", "sugar", "🍬"], ["닭고기", "dakgogi", "chicken", "🍗"]
+  ],
+  "Getting around": [
+    ["지하철", "jihacheol", "subway", "🚇"], ["역", "yeok", "station", "🚉"], ["길", "gil", "road", "🛣️"],
+    ["왼쪽", "oenjjok", "left", "⬅️"], ["오른쪽", "oreunjjok", "right", "➡️"], ["출구", "chulgu", "exit", "🚪"],
+    ["표", "pyo", "ticket", "🎫"], ["공항", "gonghang", "airport", "✈️"], ["병원", "byeongwon", "hospital", "🏥"],
+    ["화장실", "hwajangsil", "restroom", "🚻"], ["은행", "eunhaeng", "bank", "🏦"], ["시장", "sijang", "market", "🏪"]
+  ],
+  "People and days": [
+    ["친구", "chingu", "friend", "🧑‍🤝‍🧑"], ["가족", "gajok", "family", "👨‍👩‍👧"], ["선생님", "seonsaengnim", "teacher", "🧑‍🏫"],
+    ["학생", "haksaeng", "student", "🧑‍🎓"], ["아버지", "abeoji", "father", "👨"], ["어머니", "eomeoni", "mother", "👩"],
+    ["사람", "saram", "person", "🧍"], ["어제", "eoje", "yesterday", "⏪"], ["오늘", "oneul", "today", "📅"],
+    ["내일", "naeil", "tomorrow", "⏩"], ["아침", "achim", "morning", "🌅"], ["저녁", "jeonyeok", "evening", "🌆"]
+  ],
+  "Phrases": [
+    ["안녕하세요", "annyeonghaseyo", "Hello", "👋"], ["감사합니다", "gamsahamnida", "Thank you", "🙏"],
+    ["죄송합니다", "joesonghamnida", "I'm sorry", "🙇"], ["괜찮아요", "gwaenchanayo", "It's okay", "👌"],
+    ["맛있어요", "masisseoyo", "It's delicious", "😋"], ["얼마예요?", "eolmayeyo", "How much is it?", "💰"],
+    ["어디예요?", "eodiyeyo", "Where is it?", "📍"], ["도와주세요", "dowajuseyo", "Please help me", "🆘"],
+    ["반갑습니다", "bangapseumnida", "Nice to meet you", "🤝"], ["천천히", "cheoncheonhi", "Slowly", "🐢"],
+    ["잘 먹겠습니다", "jal meokgesseumnida", "Said before eating a meal", "🥢"],
+    ["수고하셨습니다", "sugohasyeosseumnida", "Thank you for your hard work", "👏"]
+  ]
+};
+
+// ---------- Subway lines: shortened to 11 stops each, in real order ----------
+const LINES = {
+  red: { name: "신분당선", color: "#c8102e", text: "#ffffff", stops: [
+    "신사", "신논현", "강남", "양재", "청계산입구",
+    "판교", "정자", "미금", "수지구청", "광교중앙", "광교"] },
+  yellow: { name: "수인분당선", color: "#f5b400", text: "#17202b", stops: [
+    "왕십리", "서울숲", "선릉", "수서", "모란",
+    "서현", "정자", "죽전", "기흥", "수원시청", "수원"] },
+  daejeon: { name: "대전 1호선", color: "#007448", text: "#ffffff", stops: [
+    "판암", "대전역", "중앙로", "서대전네거리", "용문",
+    "시청", "정부청사", "유성온천", "월드컵경기장", "노은", "반석"] },
+  cheonan: { name: "1호선 천안행", color: "#0d3692", text: "#ffffff", stops: [
+    "서울역", "용산", "영등포", "구로", "안양",
+    "수원", "병점", "오산", "평택", "성환", "천안"] }
+};
+
+// ---------- Levels ----------
+const LEVELS = {
+  beginner: { name: "Beginner", fares: 5, choices: 4, points: 5, help: "free", note: "Five fares, and the pronunciation is always shown." },
+  regular: { name: "Regular", fares: 3, choices: 4, points: 10, help: "half", note: "Three fares. You can show the pronunciation for half points." },
+  expert: { name: "Expert", fares: 2, choices: 6, points: 15, help: "none", note: "Two fares, six choices, and no pronunciation help." }
+};
+
+const RUSH_SECONDS = 8;
+const $ = id => document.getElementById(id);
+const shuffle = list => {
+  const a = [...list];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+};
+let g = null;            // everything about the current ride
+let STOPS = [];          // the stops on the chosen line
+let koreanVoice = null;
+
+// ---------- Saved best score (skipped if the browser blocks storage) ----------
+function readBest() { try { return Number(localStorage.getItem("next-stop-best")) || 0; } catch { return 0; } }
+function saveBest(n) { try { localStorage.setItem("next-stop-best", n); } catch {} }
+function showBest() { const b = readBest(); $("best").textContent = b ? "Your best ride: " + b + " points" : ""; }
+
+// ---------- Korean speech ----------
+function findVoice() {
+  if (!("speechSynthesis" in window)) return;
+  koreanVoice = speechSynthesis.getVoices().find(v => v.lang.toLowerCase().startsWith("ko")) || null;
+  $("listenMode").disabled = !koreanVoice;
+  $("voiceNote").hidden = Boolean(koreanVoice);
+}
+function say(text) {
+  if (!koreanVoice) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.voice = koreanVoice; u.lang = "ko-KR"; u.rate = 0.85;
+  speechSynthesis.speak(u);
+}
+
+// ---------- Playing ----------
+function show(id) { for (const s of ["start", "game", "end"]) $(s).hidden = s !== id; window.scrollTo(0, 0); }
+
+function board() {
+  const picked = [...document.querySelectorAll("#topics input:checked")].map(i => i.value);
+  const topics = picked.length ? picked : Object.keys(WORDS);
+  const deck = topics.flatMap(t => WORDS[t].map(([ko, ro, en, pic]) => ({ ko, ro, en, pic, topic: t })));
+  const level = LEVELS[chosen("level")];
+  g = {
+    level, boarded: [],
+    mode: chosen("mode"),
+    rush: $("rush").checked,
+    pool: deck, queue: shuffle(deck), stop: 0, fares: level.fares, points: 0, streak: 0,
+    missed: [], card: null, answered: false, timer: null
+  };
+  buildStops();
+  show("game");
+  ask();
+}
+
+function ask() {
+  if (!g.queue.length) g.queue = shuffle(g.pool);
+  const c = g.card = g.queue.shift();
+  g.answered = false;
+  g.hinted = false;
+
+  const others = shuffle(WORDS[c.topic].filter(w => w[0] !== c.ko)).slice(0, g.level.choices - 1).map(([ko, ro, en, pic]) => ({ ko, ro, en, pic }));
+  const options = shuffle([c, ...others]);
+  const field = g.mode === "recall" ? "en" : "ko";
+  const answerField = g.mode === "recall" ? "ko" : "en";
+
+  $("ask").textContent = { read: "What does this mean?", recall: "How do you say this in Korean?", listen: "What did you hear?" }[g.mode];
+  $("prompt").textContent = g.mode === "listen" ? "♪" : c[field];
+  // The icon would give the answer away in the other two modes, so there it waits until you answer.
+  setIcon(g.mode === "recall" ? c.pic : "", false);
+  $("roman").textContent = g.level.help === "free" && g.mode === "read" ? c.ro : "";
+  $("help").hidden = g.mode !== "listen" && (g.level.help !== "half" || g.mode === "recall");
+  $("help").disabled = false;
+  $("help").textContent = g.mode === "listen" ? "Play again" : "Show pronunciation (half points)";
+  $("announce").textContent = "";
+  $("next").hidden = true;
+  $("answers").replaceChildren(...options.map((o, i) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    const n = document.createElement("span");
+    n.className = "num"; n.textContent = i + 1;
+    b.append(n);
+    if (answerField === "en") {
+      const pic = document.createElement("span");
+      pic.className = "pic"; pic.textContent = o.pic; pic.setAttribute("aria-hidden", "true");
+      b.append(pic);
+    }
+    b.append(o[answerField]);
+    b.dataset.ko = o.ko;
+    if (answerField === "ko") b.lang = "ko";
+    b.onclick = () => answer(b);
+    return b;
+  }));
+  draw();
+  if (g.mode === "listen") say(c.ko);
+  startClock();
+}
+
+function startClock() {
+  clearTimeout(g.timer);
+  $("clock").hidden = !g.rush;
+  if (!g.rush) return;
+  const bar = $("clock").firstElementChild;
+  bar.getAnimations().forEach(a => a.cancel());
+  bar.animate([{ transform: "scaleX(1)" }, { transform: "scaleX(0)" }], { duration: RUSH_SECONDS * 1000, fill: "forwards" });
+  g.timer = setTimeout(() => answer(null), RUSH_SECONDS * 1000);
+}
+
+function answer(button) {
+  if (g.answered) return;
+  g.answered = true;
+  clearTimeout(g.timer);
+  $("clock").firstElementChild.getAnimations().forEach(a => a.pause());
+  const c = g.card;
+  const right = Boolean(button) && button.dataset.ko === c.ko;
+
+  for (const b of $("answers").children) {
+    b.disabled = true;
+    if (b.dataset.ko === c.ko) b.classList.add("right");
+    else if (b === button) b.classList.add("wrong");
+  }
+  if (g.mode === "listen") $("prompt").textContent = c.ko;
+  $("roman").textContent = c.ro;
+  $("help").hidden = true;
+  setIcon(c.pic, true);
+
+  if (right) {
+    g.streak++;
+    const express = g.streak % 3 === 0;
+    g.stop = Math.min(g.stop + (express ? 2 : 1), STOPS.length - 1);
+    g.points += Math.ceil(g.level.points / (g.hinted ? 2 : 1)) * (g.rush ? 2 : 1) + (express ? 10 : 0);
+    g.boarded.push(c.pic);
+    $("announce").textContent = (express ? "Express! " : "Right. ") + "This stop is " + STOPS[g.stop] + ".";
+  } else {
+    g.streak = 0;
+    g.fares--;
+    if (!g.missed.includes(c)) g.missed.push(c);
+    g.queue.splice(2, 0, c);       // bring the missed word back soon
+    $("announce").textContent = (button ? "Not quite. " : "The doors closed. ") + c.ko + " means “" + c.en + "”.";
+  }
+  if (g.mode !== "listen") say(c.ko);
+  draw();
+  $("next").textContent = over() ? "See your ride" : "Next word";
+  $("next").hidden = false;
+  $("next").focus({ preventScroll: true });
+}
+
+const over = () => g.fares === 0 || g.stop === STOPS.length - 1;
+
+function draw() {
+  const s = g.stop;
+  $("prevStop").textContent = s > 0 ? "◀ " + STOPS[s - 1] : "";
+  $("nextStop").textContent = s < STOPS.length - 1 ? STOPS[s + 1] + " ▶" : "";
+  $("hereStop").textContent = STOPS[s];
+  $("points").textContent = g.points;
+  $("streak").textContent = g.streak;
+  $("fares").replaceChildren("Fares left: " + g.fares, ...Array.from({ length: g.level.fares }, (_, i) => {
+    const f = document.createElement("span");
+    f.className = "fare" + (i < g.fares ? "" : " used");
+    return f;
+  }));
+  drawTrain();
+}
+
+// ---------- The moving train ----------
+function buildStops() {
+  $("stops").replaceChildren(...STOPS.map((name, i) => {
+    const li = document.createElement("li");
+    li.textContent = name;
+    li.style.setProperty("--p", i / (STOPS.length - 1));
+    return li;
+  }));
+  for (const w of $("train").querySelectorAll(".car span")) { w.textContent = ""; w.className = ""; }
+  $("train").style.transition = "none";          // jump back to the first stop without animating
+  $("train").style.setProperty("--p", 0);
+  $("train").offsetWidth;
+  $("train").style.transition = "";
+}
+
+function drawTrain() {
+  const s = g.stop, p = s / (STOPS.length - 1), train = $("train");
+  [...$("stops").children].forEach((li, i) => {
+    li.className = i < s ? "done" : i === s ? "now" : "";
+    if (i === s) li.setAttribute("aria-current", "step"); else li.removeAttribute("aria-current");
+  });
+  if (Number(train.style.getPropertyValue("--p")) !== p) {
+    train.classList.remove("moving");
+    train.offsetWidth;                           // restart the rattle animation
+    train.classList.add("moving");
+    train.style.setProperty("--p", p);
+  }
+  document.querySelector(".hills").style.backgroundPosition = -s * 30 + "px 0";
+  document.querySelector(".city").style.backgroundPosition = -s * 75 + "px 0";
+  const riders = g.boarded.slice(-3);            // the last three words you got right
+  [...train.querySelectorAll(".car span")].forEach((w, i) => {
+    if (w.textContent === (riders[i] || "")) return;
+    w.textContent = riders[i] || "";
+    w.className = i === riders.length - 1 ? "new" : "";
+  });
+}
+
+function setIcon(pic, pop) {
+  const el = $("icon");
+  el.textContent = pic;
+  el.classList.remove("pop");
+  if (pop) { el.offsetWidth; el.classList.add("pop"); }
+}
+
+function finish() {
+  const arrived = g.stop === STOPS.length - 1;
+  const best = readBest();
+  if (g.points > best) saveBest(g.points);
+  $("endStop").textContent = STOPS[g.stop];
+  $("endTitle").textContent = arrived ? "You made it to " + STOPS[g.stop] : "Out of fares";
+  $("endText").textContent = "You scored " + g.points + " points on " + g.level.name + (g.rush ? " at rush hour" : "") +
+    (g.points > best ? ", your best ride yet." : ". Your best is " + best + ".") +
+    (arrived ? "" : " You got as far as " + STOPS[g.stop] + ".");
+  $("review").replaceChildren();
+  if (g.missed.length) {
+    const h = document.createElement("h2");
+    h.textContent = "Words to review";
+    const t = document.createElement("table");
+    t.innerHTML = "<tr><th></th><th>Korean</th><th>Pronunciation</th><th>English</th></tr>";
+    for (const w of g.missed) {
+      const row = t.insertRow();
+      for (const part of [w.pic, w.ko, w.ro, w.en]) row.insertCell().textContent = part;
+    }
+    $("review").append(h, t);
+  }
+  show("end");
+}
+
+// ---------- Wiring ----------
+$("topics").append(...Object.keys(WORDS).map(name => {
+  const label = document.createElement("label");
+  const box = document.createElement("input");
+  box.type = "checkbox"; box.value = name; box.checked = true;
+  label.append(box, name);
+  return label;
+}));
+function radios(box, name, items, first) {
+  $(box).append(...Object.entries(items).map(([key, item]) => {
+    const label = document.createElement("label");
+    const dot = document.createElement("input");
+    dot.type = "radio"; dot.name = name; dot.value = key; dot.checked = key === first;
+    label.append(dot);
+    if (item.color) {
+      const sw = document.createElement("span");
+      sw.className = "swatch"; sw.style.background = item.color;
+      label.append(sw);
+    }
+    label.append(item.name);
+    return label;
+  }));
+}
+const chosen = name => document.querySelector("[name=" + name + "]:checked").value;
+function chooseLine() {
+  const line = LINES[chosen("line")];
+  STOPS = line.stops;
+  document.documentElement.style.setProperty("--line", line.color);
+  document.documentElement.style.setProperty("--on-line", line.text);
+  $("lineFrom").textContent = STOPS[0];
+  $("lineTo").textContent = STOPS[STOPS.length - 1] + " ▶";
+  $("lineName").textContent = line.name;
+}
+const describeLevel = () => { $("levelNote").textContent = LEVELS[chosen("level")].note; };
+radios("lines", "line", LINES, "red");
+radios("levels", "level", LEVELS, "regular");
+$("lines").onchange = chooseLine;
+$("levels").onchange = describeLevel;
+chooseLine();
+describeLevel();
+$("settings").onsubmit = e => { e.preventDefault(); board(); };
+$("next").onclick = () => over() ? finish() : ask();
+$("again").onclick = () => { showBest(); show("start"); };
+$("help").onclick = () => {
+  if (g.mode === "listen") return say(g.card.ko);
+  g.hinted = true;
+  $("roman").textContent = g.card.ro;
+  $("help").disabled = true;
+};
+document.addEventListener("keydown", e => {
+  if ($("game").hidden || g.answered || e.ctrlKey || e.metaKey || e.altKey) return;
+  const b = $("answers").children[Number(e.key) - 1];
+  if (b) answer(b);
+});
+findVoice();
+if ("speechSynthesis" in window) speechSynthesis.onvoiceschanged = findVoice;
+$("voiceNote").hidden = Boolean(koreanVoice);
+$("listenMode").disabled = !koreanVoice;
+showBest();
+</script>
+</body>
+</html>
