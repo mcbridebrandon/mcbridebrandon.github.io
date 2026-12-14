@@ -1,0 +1,19 @@
+body {
+    background-color: antiquewhite;
+    font-family: 'Courier New', Courier, monospace;
+}
+.ski {
+    color:rgb(0, 0, 81);
+    position: relative;
+    left: 20px;
+}
+.snowboard {
+    color:chocolate;
+    position: relative;
+    left: 20px;
+}
+.general {
+    color:black;
+    position: relative;
+    left: 20px;
+}
