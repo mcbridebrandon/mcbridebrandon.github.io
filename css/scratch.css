@@ -6,16 +6,19 @@ body {
     color:rgb(0, 0, 81);
     position: relative;
     left: 20px;
+    margin-right: 20px;
 }
 .snowboard {
     color:saddlebrown;
     position: relative;
     left: 20px;
+    margin-right: 20px;
 }
 .general {
     color:black;
     position: relative;
     left: 20px;
+    margin-right: 20px;
 }
 /* keeps the photo and video from being wider than a phone screen */
 img, iframe {
