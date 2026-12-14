@@ -8,7 +8,7 @@ body {
     left: 20px;
 }
 .snowboard {
-    color:chocolate;
+    color:saddlebrown;
     position: relative;
     left: 20px;
 }
@@ -16,4 +16,8 @@ body {
     color:black;
     position: relative;
     left: 20px;
+}
+/* keeps the photo and video from being wider than a phone screen */
+img, iframe {
+    max-width: 100%;
 }
